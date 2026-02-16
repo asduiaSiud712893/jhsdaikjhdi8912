@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P2P Messenger</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;
+    background:#e5e7eb;
+}
+
+.app{
+    display:flex;
+    height:100vh;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar{
+    width:280px;
+    background:#fff;
+    border-right:1px solid #d1d5db;
+    display:flex;
+    flex-direction:column;
+}
+
+.myid{
+    padding:10px;
+    border-bottom:1px solid #d1d5db;
+}
+
+.idbox{
+    display:flex;
+    gap:5px;
+}
+
+.idbox input{
+    flex:1;
+    padding:8px;
+    border:1px solid #d1d5db;
+    border-radius:6px;
+    background:#f9fafb;
+    font-family:monospace;
+}
+
+.idbox button{
+    background:#2563eb;
+    border:none;
+    color:white;
+    padding:8px 10px;
+    border-radius:6px;
+}
+
+.contacts{
+    flex:1;
+    overflow-y:auto;
+}
+
+.contact{
+    padding:12px;
+    border-bottom:1px solid #f1f5f9;
+    cursor:pointer;
+}
+
+.contact:hover{background:#f3f4f6}
+
+.nav{
+    display:none;
+}
+
+/* ===== CHAT ===== */
+.chat{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+}
+
+.chat-header{
+    padding:12px;
+    border-bottom:1px solid #d1d5db;
+    background:#fff;
+    font-weight:600;
+}
+
+.messages{
+    flex:1;
+    padding:10px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+}
+
+.msg{
+    max-width:75%;
+    padding:8px 12px;
+    border-radius:12px;
+    word-wrap:break-word;
+}
+
+.me{
+    background:#2563eb;
+    color:white;
+    align-self:flex-end;
+}
+
+.peer{
+    background:#fff;
+    border:1px solid #d1d5db;
+    align-self:flex-start;
+}
+
+.input{
+    padding:8px;
+    border-top:1px solid #d1d5db;
+    background:#fff;
+    display:flex;
+    gap:6px;
+}
+
+.input input{
+    flex:1;
+    padding:10px;
+    border:1px solid #d1d5db;
+    border-radius:10px;
+}
+
+.input button{
+    padding:10px 16px;
+    background:#2563eb;
+    border:none;
+    color:white;
+    border-radius:10px;
+}
+
+/* ===== ADD FRIEND SCREEN ===== */
+
+.addscreen{
+    position:fixed;
+    inset:0;
+    background:white;
+    display:none;
+    flex-direction:column;
+}
+
+.addscreen header{
+    padding:12px;
+    border-bottom:1px solid #d1d5db;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-weight:600;
+}
+
+.addscreen main{
+    padding:20px;
+}
+
+.addscreen input{
+    width:100%;
+    padding:12px;
+    border:1px solid #d1d5db;
+    border-radius:10px;
+    font-size:16px;
+}
+
+.addscreen button{
+    width:100%;
+    margin-top:10px;
+    padding:12px;
+    background:#2563eb;
+    border:none;
+    border-radius:10px;
+    color:white;
+    font-size:16px;
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:800px){
+    .sidebar{
+        width:100%;
+    }
+    .chat{
+        display:none;
+    }
+    .nav{
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        padding:10px;
+        border-bottom:1px solid #d1d5db;
+        background:white;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="nav">
+    <span id="mobileID"></span>
+    <button onclick="copyID()">📋</button>
+    <button onclick="openAdd()">➕</button>
+</div>
+
+<div class="app">
+
+    <div class="sidebar">
+        <div class="myid">
+            <div class="idbox">
+                <input id="myid" readonly>
+                <button onclick="copyID()">📋</button>
+            </div>
+        </div>
+
+        <div class="contacts" id="contacts"></div>
+    </div>
+
+    <div class="chat" id="chat">
+        <div class="chat-header" id="title">Выбери контакт</div>
+        <div class="messages" id="messages"></div>
+        <div class="input">
+            <input id="msg" placeholder="Сообщение">
+            <button onclick="send()">➤</button>
+        </div>
+    </div>
+
+</div>
+
+<div class="addscreen" id="addscreen">
+    <header>
+        <span>Добавить друга</span>
+        <button onclick="closeAdd()">✖</button>
+    </header>
+    <main>
+        <input id="newid" placeholder="Введите ID друга (12 цифр)">
+        <button onclick="addFriend()">Добавить</button>
+    </main>
+</div>
+
+<script>
+function genID(){
+    let s="";
+    for(let i=0;i<12;i++) s+=Math.floor(Math.random()*10);
+    return s;
+}
+
+let myID=localStorage.getItem("myID");
+if(!myID){
+    myID=genID();
+    localStorage.setItem("myID",myID);
+}
+
+myid.value=myID;
+mobileID.textContent=myID;
+
+function copyID(){
+    navigator.clipboard.writeText(myID);
+    alert("ID скопирован!");
+}
+
+let friends=JSON.parse(localStorage.getItem("friends")||"[]");
+let peer=new Peer(myID,{host:"0.peerjs.com",port:443,secure:true});
+let conn=null;
+
+function render(){
+    contacts.innerHTML="";
+    friends.forEach(id=>{
+        let d=document.createElement("div");
+        d.className="contact";
+        d.textContent=id;
+        d.onclick=()=>connect(id);
+        contacts.appendChild(d);
+    });
+}
+render();
+
+function addFriend(){
+    let id=newid.value.trim();
+    if(id.length!==12) return alert("ID должен быть 12 цифр");
+    if(!friends.includes(id)){
+        friends.push(id);
+        localStorage.setItem("friends",JSON.stringify(friends));
+        newid.value="";
+        render();
+        closeAdd();
+    }
+}
+
+function openAdd(){ addscreen.style.display="flex"; }
+function closeAdd(){ addscreen.style.display="none"; }
+
+peer.on("connection",c=>{
+    conn=c;
+    setup();
+    title.textContent="Чат с "+conn.peer;
+    if(window.innerWidth<800){
+        document.querySelector(".sidebar").style.display="none";
+        document.getElementById("chat").style.display="flex";
+    }
+});
+
+function connect(id){
+    conn=peer.connect(id,{reliable:true});
+    setup();
+    title.textContent="Чат с "+id;
+    if(window.innerWidth<800){
+        document.querySelector(".sidebar").style.display="none";
+        document.getElementById("chat").style.display="flex";
+    }
+}
+
+function setup(){
+    conn.on("data",d=>addMsg(d,"peer"));
+}
+
+function send(){
+    if(!conn||!conn.open) return alert("Нет соединения");
+    let t=msg.value.trim();
+    if(!t) return;
+    conn.send(t);
+    addMsg(t,"me");
+    msg.value="";
+}
+
+function addMsg(t,type){
+    let d=document.createElement("div");
+    d.className="msg "+type;
+    d.textContent=t;
+    messages.appendChild(d);
+    messages.scrollTop=messages.scrollHeight;
+}
+</script>
+
+</body>
+</html>
